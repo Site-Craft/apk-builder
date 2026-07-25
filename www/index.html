@@ -1,117 +1,567 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Offline Text Converter</title>
-
-<style>
-*{
-    margin:0;
-    padding:0;
-    box-sizing:border-box;
-    font-family:Arial,Helvetica,sans-serif;
-}
-
-body{
-    background:#f5f5f5;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    min-height:100vh;
-    padding:20px;
-}
-
-.container{
-    background:#fff;
-    width:100%;
-    max-width:500px;
-    border-radius:15px;
-    padding:20px;
-    box-shadow:0 5px 15px rgba(0,0,0,.15);
-}
-
-h2{
-    text-align:center;
-    margin-bottom:20px;
-}
-
-textarea{
-    width:100%;
-    height:180px;
-    padding:12px;
-    font-size:16px;
-    border:1px solid #ccc;
-    border-radius:10px;
-    resize:none;
-}
-
-.buttons{
-    display:grid;
-    grid-template-columns:repeat(2,1fr);
-    gap:10px;
-    margin-top:15px;
-}
-
-button{
-    padding:12px;
-    border:none;
-    border-radius:10px;
-    background:#007bff;
-    color:#fff;
-    font-size:15px;
-    cursor:pointer;
-}
-
-button:hover{
-    opacity:.9;
-}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mobile Notes App</title>
+    <!-- Tailwind CSS -->
+    <script src="tailwind.js"></script>
+    <!-- Google Fonts -->
+    <link href="inter.css" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="lucide.min.js"></script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
 </head>
+<body class="bg-[#f4f4f6] text-zinc-900 min-h-screen flex justify-center items-center">
 
-<body>
+    <!-- Mobile Frame Simulation Wrapper -->
+    <div class="w-full max-w-md h-screen md:h-[844px] bg-[#f4f4f6] relative flex flex-col overflow-hidden md:rounded-[40px] md:shadow-2xl md:border-[8px] md:border-zinc-300">
+        
+        <!-- Hidden File Input for Image Uploads -->
+        <input type="file" id="image-file-input" accept="image/*" class="hidden">
 
-<div class="container">
-<h2>Offline Text Converter</h2>
+        <!-- ==================== VIEW 1: NOTES LIST ==================== -->
+        <div id="list-view" class="flex-1 flex flex-col h-full overflow-hidden">
+            <!-- Top App Bar -->
+            <header class="px-5 pt-6 pb-3 flex justify-between items-center bg-[#f4f4f6]">
+                <!-- Folder Filter Dropdown -->
+                <div class="relative">
+                    <button id="folder-dropdown-btn" class="flex items-center gap-1">
+                        <h1 id="current-folder-title" class="text-2xl font-bold tracking-tight">All</h1>
+                        <i data-lucide="chevron-down" class="w-5 h-5 text-zinc-600 mt-1"></i>
+                    </button>
+                    <!-- Folder Menu -->
+                    <div id="folder-menu" class="hidden absolute top-10 left-0 bg-white border border-zinc-200 shadow-xl rounded-xl py-2 w-36 z-30">
+                        <button class="folder-option w-full text-left px-4 py-2 hover:bg-zinc-100 text-sm font-semibold" data-folder="All">All Notes</button>
+                        <button class="folder-option w-full text-left px-4 py-2 hover:bg-zinc-100 text-sm font-semibold" data-folder="Notes">📁 Notes</button>
+                        <button class="folder-option w-full text-left px-4 py-2 hover:bg-zinc-100 text-sm font-semibold" data-folder="Tasks">✅ Tasks</button>
+                    </div>
+                </div>
 
-<textarea id="text" placeholder="Type or paste text here..."></textarea>
+                <div class="flex items-center gap-2 text-zinc-700">
+                    <!-- Toggle Grid View Button -->
+                    <button id="toggle-grid-btn" title="Switch Layout" class="p-2 hover:bg-zinc-200/60 rounded-full transition">
+                        <i id="layout-icon" data-lucide="columns-2" class="w-5 h-5"></i>
+                    </button>
+                    <button id="settings-btn" title="Settings" class="p-2 hover:bg-zinc-200/60 rounded-full transition">
+                        <i data-lucide="hexagon" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </header>
 
-<div class="buttons">
-<button onclick="upper()">UPPERCASE</button>
-<button onclick="lower()">lowercase</button>
-<button onclick="titleCase()">Title Case</button>
-<button onclick="copyText()">Copy</button>
-</div>
+            <!-- Search Bar -->
+            <div class="px-5 py-2">
+                <div class="relative flex items-center">
+                    <i data-lucide="search" class="absolute left-4 w-4 h-4 text-zinc-400"></i>
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="Search" 
+                        class="w-full bg-[#e8e8ed]/80 text-sm rounded-full pl-10 pr-4 py-2.5 outline-none placeholder-zinc-400 text-zinc-800"
+                    >
+                </div>
+            </div>
 
-</div>
+            <!-- Scrollable Notes List -->
+            <div id="notes-container" class="flex-1 overflow-y-auto px-5 py-3 space-y-6">
+                <!-- Grouped items generated dynamically -->
+            </div>
 
-<script>
+            <!-- Bottom Navigation Bar -->
+            <nav class="bg-white border-t border-zinc-200/80 px-8 py-2.5 flex justify-around items-center shrink-0">
+                <button id="nav-notes-tab" class="flex flex-col items-center gap-1 text-blue-600">
+                    <div id="nav-notes-pill" class="bg-blue-100/70 p-1 px-4 rounded-full">
+                        <i data-lucide="file-text" class="w-5 h-5"></i>
+                    </div>
+                    <span class="text-[11px] font-medium">Notes</span>
+                </button>
+                <button id="nav-tasks-tab" class="flex flex-col items-center gap-1 text-zinc-400 hover:text-zinc-600">
+                    <div id="nav-tasks-pill" class="p-1 px-4 rounded-full">
+                        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    </div>
+                    <span class="text-[11px] font-medium">Tasks</span>
+                </button>
+            </nav>
 
-const txt=document.getElementById("text");
+            <!-- Floating Action Button (+) -->
+            <button id="fab-add-btn" class="absolute bottom-20 right-6 w-14 h-14 bg-white hover:bg-zinc-50 text-blue-600 rounded-2xl shadow-lg border border-zinc-100 flex items-center justify-center transition-transform active:scale-90 z-10">
+                <i data-lucide="plus" class="w-7 h-7"></i>
+            </button>
+        </div>
 
-function upper(){
-    txt.value=txt.value.toUpperCase();
-}
+        <!-- ==================== VIEW 2: NOTE EDITOR ==================== -->
+        <div id="editor-view" class="hidden flex-1 flex-col h-full bg-white overflow-hidden relative">
+            <!-- Editor Header -->
+            <header class="px-4 py-3 flex justify-between items-center border-b border-zinc-100 bg-white">
+                <button id="back-btn" class="p-2 -ml-2 text-zinc-700 hover:bg-zinc-100 rounded-full">
+                    <i data-lucide="arrow-left" class="w-6 h-6"></i>
+                </button>
+                <div class="flex items-center gap-4 text-zinc-600">
+                    <!-- Undo / Redo Buttons -->
+                    <button id="undo-btn" class="hover:text-zinc-900 disabled:opacity-30" disabled><i data-lucide="undo-2" class="w-5 h-5"></i></button>
+                    <button id="redo-btn" class="hover:text-zinc-900 disabled:opacity-30" disabled><i data-lucide="redo-2" class="w-5 h-5"></i></button>
+                    <button id="copy-note-btn" class="hover:text-zinc-900" title="Copy Content"><i data-lucide="copy" class="w-5 h-5"></i></button>
+                    <button id="save-done-btn" class="text-zinc-800 hover:text-blue-600 p-1">
+                        <i data-lucide="check" class="w-6 h-6"></i>
+                    </button>
+                </div>
+            </header>
 
-function lower(){
-    txt.value=txt.value.toLowerCase();
-}
+            <!-- Formatting Popup Toolbar (Hidden by default) -->
+            <div id="formatting-popover" class="hidden absolute top-14 left-6 right-6 bg-zinc-900 text-white rounded-2xl p-2.5 shadow-2xl flex justify-around items-center z-20">
+                <button class="fmt-btn hover:bg-zinc-800 p-2 rounded-lg font-bold" data-action="bold">B</button>
+                <button class="fmt-btn hover:bg-zinc-800 p-2 rounded-lg italic font-serif" data-action="italic">I</button>
+                <button class="fmt-btn hover:bg-zinc-800 p-2 rounded-lg font-bold text-xs uppercase" data-action="header">Heading</button>
+                <button class="fmt-btn hover:bg-zinc-800 p-2 rounded-lg" data-action="bullet">• Bullet List</button>
+            </div>
 
-function titleCase(){
-    txt.value=txt.value
-    .toLowerCase()
-    .split(" ")
-    .map(word=>word.charAt(0).toUpperCase()+word.slice(1))
-    .join(" ");
-}
+            <!-- Editor Input Scroll Area -->
+            <div class="flex-1 overflow-y-auto px-6 py-4 flex flex-col">
+                <div id="editor-timestamp" class="text-xs text-zinc-400 mb-3 font-medium">07/25/2026, 07:06 AM</div>
+                
+                <!-- Title Field -->
+                <input 
+                    type="text" 
+                    id="note-title-input" 
+                    placeholder="Title" 
+                    class="w-full text-2xl font-bold text-zinc-900 outline-none border-none placeholder-zinc-300 mb-3 bg-transparent"
+                >
+                
+                <!-- Content Field -->
+                <textarea 
+                    id="note-content-input" 
+                    placeholder="Start typing..." 
+                    class="w-full flex-1 resize-none outline-none border-none text-base text-zinc-700 leading-relaxed placeholder-zinc-300 bg-transparent min-h-[180px]"
+                ></textarea>
 
-function copyText(){
-    txt.select();
-    document.execCommand("copy");
-    alert("Copied!");
-}
+                <!-- Embedded Image Preview Container -->
+                <div id="attached-images-container" class="mt-4 space-y-3"></div>
+            </div>
 
-</script>
+            <!-- Bottom Formatting Toolbar -->
+            <footer class="border-t border-zinc-100 px-6 py-3 flex justify-between items-center text-zinc-600 bg-white">
+                <button id="add-image-btn" class="hover:text-zinc-900 flex items-center gap-1" title="Attach Image"><i data-lucide="image" class="w-5 h-5"></i></button>
+                <button id="formatting-toggle-btn" class="hover:text-zinc-900 font-semibold text-lg" title="Text Formatting">Aa</button>
+                <button id="camera-btn" class="hover:text-zinc-900" title="Take Photo"><i data-lucide="camera" class="w-5 h-5"></i></button>
+                <button id="add-checklist-btn" class="hover:text-zinc-900" title="Add Checklist"><i data-lucide="check-square" class="w-5 h-5"></i></button>
+                <button id="delete-current-btn" class="hover:text-red-600" title="Delete Note"><i data-lucide="trash-2" class="w-5 h-5"></i></button>
+            </footer>
+        </div>
 
+    </div>
+
+    <script>
+        // Initial Sample Data
+        const defaultNotes = [
+            {
+                id: "1",
+                title: "An app for uniben fresher",
+                content: "Name: Uniben 101 for all\n\nwhat it does: helps on how you can survive in uniben, how to cook, locations, study groups, save money, advice\n\nWhat I can use it for: advertising and make money, selling, promoting any brand I have",
+                images: [],
+                folder: "Notes",
+                updatedAt: new Date().getTime()
+            },
+            {
+                id: "2",
+                title: "Project Tasks Checklist",
+                content: "- [ ] Finish UI Layout\n- [ ] Make all buttons working\n- [ ] Test on mobile browser",
+                images: [],
+                folder: "Tasks",
+                updatedAt: new Date(Date.now() - 3600000).getTime()
+            },
+            {
+                id: "3",
+                title: "Head",
+                content: "Gmail:...",
+                images: [],
+                folder: "Notes",
+                updatedAt: new Date(Date.now() - 12 * 86400000).getTime()
+            }
+        ];
+
+        // App States
+        let notes = JSON.parse(localStorage.getItem('mobile_app_notes')) || defaultNotes;
+        let activeNoteId = null;
+        let isGridView = false;
+        let activeFolderFilter = "All";
+
+        // Undo / Redo History Stack
+        let historyStack = [];
+        let historyStep = -1;
+
+        // DOM Elements
+        const listView = document.getElementById('list-view');
+        const editorView = document.getElementById('editor-view');
+        const notesContainer = document.getElementById('notes-container');
+        const fabAddBtn = document.getElementById('fab-add-btn');
+        const backBtn = document.getElementById('back-btn');
+        const saveDoneBtn = document.getElementById('save-done-btn');
+        const titleInput = document.getElementById('note-title-input');
+        const contentInput = document.getElementById('note-content-input');
+        const timestampEl = document.getElementById('editor-timestamp');
+        const searchInput = document.getElementById('search-input');
+        const deleteCurrentBtn = document.getElementById('delete-current-btn');
+        const toggleGridBtn = document.getElementById('toggle-grid-btn');
+        const layoutIcon = document.getElementById('layout-icon');
+
+        // Folders & Tabs Elements
+        const folderDropdownBtn = document.getElementById('folder-dropdown-btn');
+        const folderMenu = document.getElementById('folder-menu');
+        const currentFolderTitle = document.getElementById('current-folder-title');
+        const navNotesTab = document.getElementById('nav-notes-tab');
+        const navTasksTab = document.getElementById('nav-tasks-tab');
+        const navNotesPill = document.getElementById('nav-notes-pill');
+        const navTasksPill = document.getElementById('nav-tasks-pill');
+
+        // Toolbar Action Elements
+        const undoBtn = document.getElementById('undo-btn');
+        const redoBtn = document.getElementById('redo-btn');
+        const copyNoteBtn = document.getElementById('copy-note-btn');
+        const addChecklistBtn = document.getElementById('add-checklist-btn');
+        const formattingToggleBtn = document.getElementById('formatting-toggle-btn');
+        const formattingPopover = document.getElementById('formatting-popover');
+        const imageFileInput = document.getElementById('image-file-input');
+        const addImageBtn = document.getElementById('add-image-btn');
+        const cameraBtn = document.getElementById('camera-btn');
+        const attachedImagesContainer = document.getElementById('attached-images-container');
+
+        // Helpers
+        function saveToStorage() {
+            localStorage.setItem('mobile_app_notes', JSON.stringify(notes));
+        }
+
+        function formatDate(timestamp) {
+            const d = new Date(timestamp);
+            const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const dateStr = `${(d.getMonth()+1).toString().padStart(2, '0')}/${d.getDate().toString().padStart(2, '0')}`;
+            return { timeStr, dateStr, fullStr: `${dateStr}/${d.getFullYear()}, ${timeStr}` };
+        }
+
+        // Group Notes by Date Category
+        function groupNotes(filteredNotes) {
+            const today = new Date().toDateString();
+            const groups = { "Today": [], "Previous 30 Days": [] };
+
+            filteredNotes.forEach(note => {
+                const isToday = new Date(note.updatedAt).toDateString() === today;
+                if (isToday) {
+                    groups["Today"].push(note);
+                } else {
+                    groups["Previous 30 Days"].push(note);
+                }
+            });
+
+            return groups;
+        }
+
+        // Render Cards View
+        function renderNotes() {
+            const query = searchInput.value.toLowerCase();
+            const filtered = notes.filter(n => {
+                const matchesFolder = activeFolderFilter === "All" || n.folder === activeFolderFilter;
+                const matchesSearch = n.title.toLowerCase().includes(query) || n.content.toLowerCase().includes(query);
+                return matchesFolder && matchesSearch;
+            });
+
+            const groups = groupNotes(filtered);
+            notesContainer.innerHTML = '';
+
+            Object.keys(groups).forEach(groupName => {
+                const groupNotes = groups[groupName];
+                if (groupNotes.length === 0) return;
+
+                const sectionHeader = document.createElement('h2');
+                sectionHeader.className = "text-lg font-bold text-zinc-900 mt-2 mb-3";
+                sectionHeader.textContent = groupName;
+                notesContainer.appendChild(sectionHeader);
+
+                // Container grid depending on layout view
+                const cardsWrapper = document.createElement('div');
+                cardsWrapper.className = isGridView ? "grid grid-cols-2 gap-3" : "space-y-3";
+
+                groupNotes.forEach(note => {
+                    const times = formatDate(note.updatedAt);
+                    const card = document.createElement('div');
+                    card.className = "bg-white p-4 rounded-2xl shadow-sm border border-zinc-100/80 cursor-pointer transition active:scale-[0.98]";
+                    
+                    const displayTime = groupName === "Today" ? times.timeStr : times.dateStr;
+
+                    card.innerHTML = `
+                        <div class="text-xs font-semibold text-zinc-800 mb-1">${displayTime}</div>
+                        <div class="flex items-center gap-1.5 text-xs text-zinc-500 mb-2">
+                            <i data-lucide="${note.folder === 'Tasks' ? 'check-circle-2' : 'folder'}" class="w-3.5 h-3.5"></i>
+                            <span>${note.folder || 'Notes'}</span>
+                        </div>
+                        <h3 class="font-bold text-zinc-900 text-base line-clamp-1 mb-1">${note.title || 'Untitled'}</h3>
+                        <p class="text-xs text-zinc-500 line-clamp-2">${note.content || 'No content'}</p>
+                        ${note.images && note.images.length > 0 ? `<div class="mt-2 text-[10px] text-blue-600 font-semibold">📷 Image attached</div>` : ''}
+                    `;
+
+                    card.addEventListener('click', () => openEditor(note.id));
+                    cardsWrapper.appendChild(card);
+                });
+
+                notesContainer.appendChild(cardsWrapper);
+            });
+
+            lucide.createIcons();
+        }
+
+        // Open Note Editor
+        function openEditor(noteId = null) {
+            historyStack = [];
+            historyStep = -1;
+
+            if (noteId) {
+                activeNoteId = noteId;
+                const note = notes.find(n => n.id === noteId);
+                titleInput.value = note.title;
+                contentInput.value = note.content;
+                timestampEl.textContent = formatDate(note.updatedAt).fullStr;
+                renderAttachedImages(note.images || []);
+            } else {
+                const newNote = {
+                    id: Date.now().toString(),
+                    title: "",
+                    content: "",
+                    images: [],
+                    folder: activeFolderFilter === "Tasks" ? "Tasks" : "Notes",
+                    updatedAt: Date.now()
+                };
+                notes.unshift(newNote);
+                activeNoteId = newNote.id;
+                titleInput.value = "";
+                contentInput.value = "";
+                timestampEl.textContent = formatDate(newNote.updatedAt).fullStr;
+                renderAttachedImages([]);
+                saveToStorage();
+            }
+
+            pushHistoryState();
+            listView.classList.add('hidden');
+            editorView.classList.remove('hidden');
+            editorView.classList.add('flex');
+        }
+
+        function closeEditor() {
+            saveCurrentNote();
+            editorView.classList.add('hidden');
+            editorView.classList.remove('flex');
+            listView.classList.remove('hidden');
+            formattingPopover.classList.add('hidden');
+            renderNotes();
+        }
+
+        function saveCurrentNote() {
+            if (!activeNoteId) return;
+            const note = notes.find(n => n.id === activeNoteId);
+            if (note) {
+                note.title = titleInput.value.trim();
+                note.content = contentInput.value.trim();
+                note.updatedAt = Date.now();
+                
+                if (!note.title && !note.content && (!note.images || note.images.length === 0)) {
+                    notes = notes.filter(n => n.id !== activeNoteId);
+                }
+                saveToStorage();
+            }
+        }
+
+        // Image Handling
+        function renderAttachedImages(images) {
+            attachedImagesContainer.innerHTML = '';
+            images.forEach((imgSrc, idx) => {
+                const imgWrap = document.createElement('div');
+                imgWrap.className = "relative rounded-xl overflow-hidden border border-zinc-200 group";
+                imgWrap.innerHTML = `
+                    <img src="${imgSrc}" class="w-full h-48 object-cover rounded-xl" />
+                    <button class="absolute top-2 right-2 bg-zinc-900/80 text-white p-1.5 rounded-full hover:bg-red-600 transition" onclick="removeImage(${idx})">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                `;
+                attachedImagesContainer.appendChild(imgWrap);
+            });
+            lucide.createIcons();
+        }
+
+        window.removeImage = function(index) {
+            const note = notes.find(n => n.id === activeNoteId);
+            if (note && note.images) {
+                note.images.splice(index, 1);
+                renderAttachedImages(note.images);
+                saveToStorage();
+            }
+        };
+
+        function handleImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const note = notes.find(n => n.id === activeNoteId);
+                if (note) {
+                    if (!note.images) note.images = [];
+                    note.images.push(event.target.result);
+                    renderAttachedImages(note.images);
+                    saveToStorage();
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // History Track (Undo/Redo)
+        function pushHistoryState() {
+            historyStack = historyStack.slice(0, historyStep + 1);
+            historyStack.push({
+                title: titleInput.value,
+                content: contentInput.value
+            });
+            historyStep++;
+            updateUndoRedoButtons();
+        }
+
+        function updateUndoRedoButtons() {
+            undoBtn.disabled = historyStep <= 0;
+            redoBtn.disabled = historyStep >= historyStack.length - 1;
+        }
+
+        undoBtn.addEventListener('click', () => {
+            if (historyStep > 0) {
+                historyStep--;
+                const state = historyStack[historyStep];
+                titleInput.value = state.title;
+                contentInput.value = state.content;
+                saveCurrentNote();
+                updateUndoRedoButtons();
+            }
+        });
+
+        redoBtn.addEventListener('click', () => {
+            if (historyStep < historyStack.length - 1) {
+                historyStep++;
+                const state = historyStack[historyStep];
+                titleInput.value = state.title;
+                contentInput.value = state.content;
+                saveCurrentNote();
+                updateUndoRedoButtons();
+            }
+        });
+
+        // Add Checklist Command
+        addChecklistBtn.addEventListener('click', () => {
+            const checklistSnippet = "\n- [ ] ";
+            contentInput.value += checklistSnippet;
+            contentInput.focus();
+            pushHistoryState();
+            saveCurrentNote();
+        });
+
+        // Copy Note Text
+        copyNoteBtn.addEventListener('click', () => {
+            const textToCopy = `${titleInput.value}\n\n${contentInput.value}`;
+            navigator.clipboard.writeText(textToCopy);
+            alert("Note content copied to clipboard!");
+        });
+
+        // Formatting Popover Actions
+        formattingToggleBtn.addEventListener('click', () => {
+            formattingPopover.classList.toggle('hidden');
+        });
+
+        document.querySelectorAll('.fmt-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const action = e.target.dataset.action;
+                let text = contentInput.value;
+                const start = contentInput.selectionStart;
+                const end = contentInput.selectionEnd;
+                const selectedText = text.substring(start, end) || "text";
+
+                let formatted = selectedText;
+                if (action === 'bold') formatted = `**${selectedText}**`;
+                if (action === 'italic') formatted = `*${selectedText}*`;
+                if (action === 'header') formatted = `\n# ${selectedText}\n`;
+                if (action === 'bullet') formatted = `\n• ${selectedText}`;
+
+                contentInput.value = text.substring(0, start) + formatted + text.substring(end);
+                formattingPopover.classList.add('hidden');
+                pushHistoryState();
+                saveCurrentNote();
+            });
+        });
+
+        // Image Trigger Hooks
+        addImageBtn.addEventListener('click', () => imageFileInput.click());
+        cameraBtn.addEventListener('click', () => imageFileInput.click());
+        imageFileInput.addEventListener('change', handleImageUpload);
+
+        // Grid View Toggle
+        toggleGridBtn.addEventListener('click', () => {
+            isGridView = !isGridView;
+            layoutIcon.setAttribute('data-lucide', isGridView ? 'rows-2' : 'columns-2');
+            renderNotes();
+        });
+
+        // Folder Filter Dropdown
+        folderDropdownBtn.addEventListener('click', () => folderMenu.classList.toggle('hidden'));
+        document.querySelectorAll('.folder-option').forEach(opt => {
+            opt.addEventListener('click', (e) => {
+                activeFolderFilter = e.target.dataset.folder;
+                currentFolderTitle.textContent = activeFolderFilter;
+                folderMenu.classList.add('hidden');
+                renderNotes();
+            });
+        });
+
+        // Bottom Navigation Tabs
+        navNotesTab.addEventListener('click', () => {
+            activeFolderFilter = "Notes";
+            currentFolderTitle.textContent = "Notes";
+            navNotesPill.className = "bg-blue-100/70 p-1 px-4 rounded-full";
+            navNotesTab.className = "flex flex-col items-center gap-1 text-blue-600";
+            navTasksPill.className = "p-1 px-4 rounded-full";
+            navTasksTab.className = "flex flex-col items-center gap-1 text-zinc-400 hover:text-zinc-600";
+            renderNotes();
+        });
+
+        navTasksTab.addEventListener('click', () => {
+            activeFolderFilter = "Tasks";
+            currentFolderTitle.textContent = "Tasks";
+            navTasksPill.className = "bg-blue-100/70 p-1 px-4 rounded-full";
+            navTasksTab.className = "flex flex-col items-center gap-1 text-blue-600";
+            navNotesPill.className = "p-1 px-4 rounded-full";
+            navNotesTab.className = "flex flex-col items-center gap-1 text-zinc-400 hover:text-zinc-600";
+            renderNotes();
+        });
+
+        // Standard Event Hooks
+        fabAddBtn.addEventListener('click', () => openEditor());
+        backBtn.addEventListener('click', closeEditor);
+        saveDoneBtn.addEventListener('click', closeEditor);
+
+        titleInput.addEventListener('input', () => { pushHistoryState(); saveCurrentNote(); });
+        contentInput.addEventListener('input', () => { pushHistoryState(); saveCurrentNote(); });
+        searchInput.addEventListener('input', renderNotes);
+
+        deleteCurrentBtn.addEventListener('click', () => {
+            if (activeNoteId && confirm("Delete this note?")) {
+                notes = notes.filter(n => n.id !== activeNoteId);
+                saveToStorage();
+                closeEditor();
+            }
+        });
+
+        // Initialize App
+        renderNotes();
+        lucide.createIcons();
+    </script>
 </body>
 </html>
