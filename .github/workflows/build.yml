@@ -60,18 +60,70 @@ jobs:
           mkdir -p _cap && cd _cap
           npm init -y >/dev/null
           npm install --no-audit --no-fund \
-            @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+            @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/splash-screen@6
           cat > capacitor.config.json <<EOF
           {
             "appId": "${PACKAGE}",
             "appName": "${APP_NAME}",
             "webDir": "www",
-            "bundledWebRuntime": false
+            "bundledWebRuntime": false,
+            "plugins": {
+              "SplashScreen": {
+                "launchShowDuration": 2000,
+                "launchAutoHide": true,
+                "androidScaleType": "CENTER_CROP",
+                "showSpinner": false,
+                "useDialog": true,
+                "backgroundColor": "#ffffff"
+              }
+            }
           }
           EOF
           mkdir www
           cp -R ../www/. www/
           npx cap add android
+
+      - name: Apply custom icon
+        if: hashFiles('assets/icon.png') != ''
+        run: |
+          set -e
+          RES=_cap/android/app/src/main/res
+          # Drop the adaptive-icon XML variants: keeping them alongside a PNG
+          # named ic_launcher causes an aapt "duplicate resource" failure.
+          rm -rf "$RES/mipmap-anydpi-v26"
+          rm -f "$RES"/drawable*/ic_launcher_background.xml \
+                "$RES"/drawable*/ic_launcher_foreground.xml \
+                "$RES"/values/ic_launcher_background.xml
+          for d in "$RES"/mipmap-*; do
+            [ -d "$d" ] || continue
+            rm -f "$d"/ic_launcher*.webp "$d"/ic_launcher*.xml
+            cp assets/icon.png "$d/ic_launcher.png"
+            cp assets/icon.png "$d/ic_launcher_round.png"
+            cp assets/icon.png "$d/ic_launcher_foreground.png"
+          done
+
+      - name: Apply custom splash
+        if: hashFiles('assets/splash.png') != ''
+        run: |
+          set -e
+          RES=_cap/android/app/src/main/res
+          for d in drawable drawable-port-hdpi drawable-port-mdpi drawable-port-xhdpi \
+                   drawable-port-xxhdpi drawable-port-xxxhdpi drawable-land-hdpi \
+                   drawable-land-mdpi drawable-land-xhdpi drawable-land-xxhdpi \
+                   drawable-land-xxxhdpi; do
+            mkdir -p "$RES/$d"
+            cp assets/splash.png "$RES/$d/splash.png"
+          done
+          # Also cover any other drawable-* buckets Capacitor generated
+          for d in "$RES"/drawable*; do
+            [ -d "$d" ] || continue
+            cp assets/splash.png "$d/splash.png"
+          done
+
+      - name: Sync Capacitor
+        run: |
+          set -e
+          cd _cap
           npx cap sync android
 
       - name: Apply version + orientation
@@ -82,39 +134,14 @@ jobs:
         run: |
           set -e
           cd _cap/android
-          # versionName / versionCode in app/build.gradle
           sed -i -E "s/versionCode [0-9]+/versionCode ${VCODE}/" app/build.gradle
           sed -i -E "s/versionName \"[^\"]+\"/versionName \"${VNAME}\"/" app/build.gradle
-          # Screen orientation
           if [ "${ORIENT}" != "unspecified" ]; then
             sed -i -E "s|android:screenOrientation=\"[^\"]*\"|android:screenOrientation=\"${ORIENT}\"|" app/src/main/AndroidManifest.xml || true
-            # If the attribute isn't there yet, inject it on the .MainActivity line
             grep -q 'android:screenOrientation' app/src/main/AndroidManifest.xml || \
               sed -i -E "s|(android:name=\"\.MainActivity\")|\1\n            android:screenOrientation=\"${ORIENT}\"|" app/src/main/AndroidManifest.xml
           fi
 
-      - name: Apply custom icon
-        if: hashFiles('assets/icon.png') != ''
-        run: |
-          set -e
-          for d in _cap/android/app/src/main/res/mipmap-*; do
-            [ -d "$d" ] || continue
-            cp assets/icon.png "$d/ic_launcher.png"
-            cp assets/icon.png "$d/ic_launcher_round.png"
-            # Foreground for adaptive icon
-            if [ -f "$d/ic_launcher_foreground.png" ]; then
-              cp assets/icon.png "$d/ic_launcher_foreground.png"
-            fi
-          done
-
-      - name: Apply custom splash
-        if: hashFiles('assets/splash.png') != ''
-        run: |
-          set -e
-          for d in _cap/android/app/src/main/res/drawable*; do
-            [ -d "$d" ] || continue
-            cp assets/splash.png "$d/splash.png" || true
-          done
 
       - name: Assemble debug APK
         working-directory: _cap/android
